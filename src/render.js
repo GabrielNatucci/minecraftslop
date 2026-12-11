@@ -1,6 +1,7 @@
 import * as THREE from 'three'
-import { hash, WATER } from './world.js'
-import { tile } from './textures.js'
+import { hash, WATER, LANTERN, HERB, LAVENDER, SIZE } from './world.js'
+import { shadowShader } from './shadow.js'
+import { tile, ROWS } from './textures.js'
 import { Landscape } from './mesh.js'
 
 const skyVertex = `
@@ -27,7 +28,7 @@ centroid varying vec2 vUv;
 varying vec3 rgb, pos;
 void main() {
   vUv = uv;
-  rgb = tint;
+  rgb = tint * (255./224.);
   pos = position;
   gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`
@@ -35,23 +36,31 @@ const fragmentShader = `
 uniform sampler2D sheet;
 uniform float distanceLimit, time;
 uniform bool underwater;
+${shadowShader}
 centroid varying vec2 vUv;
 varying vec3 rgb, pos;
 void main(){
   vec4 col = texture2D(sheet,vUv);
-  if (col.a < .08 || (vUv.y>0.667 && vUv.x<.625 && col.a<.45)) discard;
+  float id = floor(vUv.x*8.) + floor(vUv.y*${ROWS}.0)*8.;
+  bool plant = id >= ${HERB}.0 && id <= ${LAVENDER}.0;
+  if (col.a < .08 || (plant && col.a < .45)) discard;
   vec3 delta = pos-cameraPosition;
   float dist = length(delta);
-  if (floor(vUv.x*8.)+floor(vUv.y*3.)*8.==${WATER}.0) {
+  if (id == ${WATER}.0) {
     vec2 p = floor(pos.xz*16.)/16.;
     float wave = sin(4.*p.x+time+sin(p.y*7.))+cos(p.y*20.+2.*sin(p.x*3.-time));
     float glint = step(1.77,wave);
     col = vec4(mix(vec3(.055,.61,.84),vec3(.46,.88,.99),glint*.58+wave*.065),.74);
     col.rgb += vec3(.12,.11,.09)*smoothstep(0.,.85,1.-abs(delta.y)/dist);
   }
-  if (vUv.y > .667) col.a = 1.;
-  col.rgb *= rgb;
-  float fog = smoothstep(.19,1.,dist/distanceLimit);
+  if (plant) col.a = 1.;
+  if (id != ${LANTERN}.0) {
+    col.rgb *= rgb;
+    // The blue tint of existing shade reduces the player's shadow under cover.
+    float sunlight = 1. - smoothstep(.0,.2,rgb.b-rgb.r);
+    col.rgb *= 1. - vec3(.47,.39,.26) * playerShadow(delta) * sunlight;
+  }
+  float fog = smoothstep(.22,1.,length(delta.xz)/distanceLimit);
   vec3 haze = mix(vec3(.57,.79,.96),vec3(.84,.94,1.),fog);
   if (underwater) {
     fog = .37+.63*smoothstep(0.,23.,dist);
@@ -118,6 +127,9 @@ export function createView(canvas, world, sheet, radius) {
     time: { value: 0 },
     distanceLimit: { value: 0 },
     underwater: { value: false },
+    orientation: { value: new THREE.Vector2() },
+    stride: { value: 0 },
+    swing: { value: 0 },
   }
   const common = { vertexShader, fragmentShader, uniforms }
   const landscape = new Landscape(
@@ -162,7 +174,7 @@ export function createView(canvas, world, sheet, radius) {
       cube.attributes.uv.setXY(
         i,
         ((t % 8) + 0.002 + uv.getX(i) * 0.996) / 8,
-        (Math.floor(t / 8) + 0.998 - uv.getY(i) * 0.996) / 3,
+        (Math.floor(t / 8) + 0.998 - uv.getY(i) * 0.996) / ROWS,
       )
     }
     cube.attributes.uv.needsUpdate = true
@@ -187,7 +199,13 @@ export function createView(canvas, world, sheet, radius) {
     landscape.update(x, z)
     const wet = world.get(Math.floor(x), Math.floor(y + 1.65), Math.floor(z)) === WATER
     uniforms.underwater.value = wet
-    uniforms.distanceLimit.value = landscape.radius * 16 - 10
+    swing = Math.max(0, swing - dt * 5)
+    const hit = Math.sin(swing * Math.PI)
+    walk += dt * player.speed * 1.8
+    uniforms.orientation.value.set(Math.cos(yaw), Math.sin(yaw))
+    uniforms.stride.value = player.grounded && player.speed > 0 ? Math.sin(walk) * 0.125 : 0
+    uniforms.swing.value = hit
+    uniforms.distanceLimit.value = (landscape.visibleRadius - 1) * SIZE
     uniforms.time.value = time
     cloud.position.set(x - 19 + Math.sin(time * 0.016) * 12, y + 1.65, z)
     cloud.visible = sky.visible = !wet
@@ -197,9 +215,6 @@ export function createView(canvas, world, sheet, radius) {
     renderer.clear()
     renderer.render(scene, camera)
     renderer.clearDepth()
-    swing = Math.max(0, swing - dt * 5)
-    const hit = Math.sin(swing * Math.PI)
-    walk += dt * player.speed * 1.8
     const size = Math.min(0.49, 0.33 * camera.aspect)
     hand.visible = handCamera.aspect > 0.8
     hand.scale.setScalar(size)

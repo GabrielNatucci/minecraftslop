@@ -22,20 +22,60 @@ export const AIR = 0,
   DAISY = 17,
   POPPY = 18,
   BUTTERCUP = 19,
-  LAVENDER = 20
+  LAVENDER = 20,
+  MASONRY = 21,
+  GRANITE = 22,
+  MARBLE = 23,
+  BASALT = 24,
+  WALNUT = 25,
+  BIRCH = 26,
+  COPPER = 27,
+  ROOF = 28,
+  GOLD = 29,
+  LANTERN = 30,
+  MOSS = 31,
+  ICE = 32,
+  OBSIDIAN = 33,
+  RED = 34,
+  YELLOW = 35,
+  TURQUOISE = 36,
+  BLUE = 37
+
+// Keep the saved world IDs independent of hotbar order.
 export const palette = [
-  'Grama',
-  'Terra',
-  'Pedra',
-  'Tronco',
-  'Tábuas',
-  'Folhas',
-  'Areia',
-  'Tijolos',
-  'Vidro',
-  'Ametista',
+  [GRASS, 'Grama'],
+  [DIRT, 'Terra'],
+  [ROCK, 'Pedra'],
+  [LOG, 'Tronco'],
+  [PLANK, 'Tábuas'],
+  [LEAF, 'Folhas'],
+  [SAND, 'Areia'],
+  [BRICK, 'Tijolos'],
+  [GLASS, 'Vidro'],
+  [CRYSTAL, 'Ametista'],
+  [MASONRY, 'Pedra talhada'],
+  [GRANITE, 'Granito'],
+  [MARBLE, 'Mármore'],
+  [BASALT, 'Basalto'],
+  [WALNUT, 'Nogueira'],
+  [BIRCH, 'Bétula'],
+  [COPPER, 'Cobre'],
+  [ROOF, 'Telhas'],
+  [GOLD, 'Ouro'],
+  [LANTERN, 'Lanterna'],
+  [SNOW, 'Neve'],
+  [BLOSSOM, 'Cerejeira'],
+  [PINE, 'Pinheiro'],
+  [MOSS, 'Musgo'],
+  [ICE, 'Gelo'],
+  [OBSIDIAN, 'Obsidiana'],
+  [RED, 'Lã vermelha'],
+  [YELLOW, 'Lã amarela'],
+  [TURQUOISE, 'Lã turquesa'],
+  [BLUE, 'Lã azul'],
 ]
-export const solid = (id) => id > AIR && id !== WATER && id < HERB
+export const isPlant = (id) => id >= HERB && id <= LAVENDER
+export const solid = (id) => id > AIR && id !== WATER && !isPlant(id)
 export const opaque = (id) => solid(id) && id !== GLASS
 export const chunkOf = (n) => Math.floor(n / SIZE)
 export const key = (cx, cz) => cx + ',' + cz
@@ -211,7 +251,7 @@ export class World {
     const edits = this.changes.get(k) ?? {}
     const p = index(x, y, z)
     edits[p] = data[p] = id
-    if (!solid(id) && y + 1 < HEIGHT && data[p + 1] >= HERB) edits[p + 1] = data[p + 1] = AIR
+    if (!solid(id) && y + 1 < HEIGHT && isPlant(data[p + 1])) edits[p + 1] = data[p + 1] = AIR
     this.changes.set(k, edits)
     try {
       this.storage?.setItem('cubora.v1.' + k, JSON.stringify(edits))

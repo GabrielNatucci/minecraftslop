@@ -20,19 +20,21 @@ function saveError() {
   toast('Sem espaço ou acesso ao armazenamento. Alterações só nesta sessão.')
 }
 let storage
-const options = { sound: true, sensitivity: 100, radius: 7, coords: true, tips: true }
+const options = { sound: true, sensitivity: 100, radius: 12, coords: true, tips: true }
 try {
   storage = localStorage
   Object.assign(options, JSON.parse(storage.getItem('cubora.options')))
 } catch {
   saveError()
 }
+// Upgrade the old default and long range. Keep explicit short-range settings.
+if (![4, 8, 12, 16].includes(options.radius)) options.radius = 12
 const world = new World(storage, saveError),
   player = new Player(world)
 const sheet = atlas()
 const view = createView(canvas, world, sheet, options.radius)
 view.landscape.update(player.x, player.z, true)
-let selected = 1,
+let selected = 0,
   audio
 function beep(hz, duration = 0.065, type = 'sine') {
   if (!options.sound || !window.AudioContext) return
@@ -49,24 +51,37 @@ function beep(hz, duration = 0.065, type = 'sine') {
   osc.start()
   osc.stop(now + duration)
 }
-const slots = palette.map((name, i) => {
+const pageSize = 10
+let page = -1
+const slots = Array.from({ length: pageSize }, (_, i) => {
   const button = document.createElement('button')
-  button.title = name
-  button.ariaLabel = name
   button.innerHTML = '<canvas></canvas><span>' + ((i + 1) % 10) + '</span>'
-  drawIcon(button.firstChild, sheet, i + 1)
-  button.onclick = () => select(i + 1)
+  button.onclick = () => select(page * pageSize + i)
   $('#bar').append(button)
   return button
 })
-function select(id) {
-  if (id !== selected) beep(580)
-  selected = id
-  slots.forEach((slot, i) => slot.setAttribute('aria-pressed', id === i + 1))
-  $('#item').textContent = palette[id - 1]
+function select(index) {
+  index = (index + palette.length) % palette.length
+  if (index !== selected) beep(580)
+  selected = index
+  const newPage = Math.floor(index / pageSize)
+  if (page !== newPage) {
+    page = newPage
+    slots.forEach((button, i) => {
+      const [id, name] = palette[page * pageSize + i]
+      button.title = button.ariaLabel = name
+      drawIcon(button.firstChild, sheet, id)
+    })
+    $('#page-number').textContent = page + 1 + '/' + palette.length / pageSize
+  }
+  slots.forEach((slot, i) => slot.setAttribute('aria-pressed', index % pageSize === i))
+  const [id, name] = palette[index]
+  $('#item').textContent = name
   view.select(id)
 }
-select(1)
+$('#previous').onclick = () => select(selected - pageSize)
+$('#next').onclick = () => select(selected + pageSize)
+select(0)
 
 function applyOptions() {
   $('#sound').setAttribute('aria-pressed', options.sound)
@@ -159,7 +174,7 @@ function openMenu(help) {
 }
 if (touch) {
   $('#guide').innerHTML =
-    '<p>Use o direcional para andar e arraste a tela para olhar. Toque na barra para selecionar um bloco.</p><p>Aponte a mira e use Quebrar ou Colocar. Toque em ↑ para pular. Ative Voar e use as setas para mudar de altura.</p>'
+    '<p>Use o direcional para andar e arraste a tela para olhar. Toque nas setas ao lado do nome para trocar de página e na barra para selecionar um bloco.</p><p>Aponte a mira e use Quebrar ou Colocar. Toque em ↑ para pular. Ative Voar e use as setas para mudar de altura.</p>'
 }
 $('#help').onclick = () => openMenu(true)
 $('#settings').onclick = () => openMenu(false)
@@ -194,7 +209,9 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return
   if (e.code === 'KeyM') $('#sound').click()
   if (e.code === 'KeyH' || e.code === 'KeyP') openMenu(e.code === 'KeyH')
-  if (/^Digit\d$/.test(e.code)) select(Number(e.code.at(-1)) || 10)
+  if (/^Digit\d$/.test(e.code)) select(page * pageSize + (Number(e.code.at(-1)) || 10) - 1)
+  if (e.code === 'KeyQ') select(selected - pageSize)
+  if (e.code === 'KeyE') select(selected + pageSize)
   if (dialog.open || (!usingTouch && !locked())) return
   keys.add(e.code)
   if (e.code === 'KeyF') flight()
@@ -208,11 +225,11 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => keys.delete(e.code))
 window.addEventListener('blur', cancel)
 window.addEventListener('wheel', (e) => {
-  if (!dialog.open && e.deltaY) select(((selected + 9 + Math.sign(e.deltaY)) % 10) + 1)
+  if (!dialog.open && e.deltaY) select(selected + Math.sign(e.deltaY))
 })
 function edit(place, first = false) {
   $('#toast').textContent = ''
-  const changed = player.edit(place, selected)
+  const changed = player.edit(place, palette[selected][0])
   if (!changed) {
     if (first && !player.target()) toast('Aproxime-se. A mira alcança 8 blocos.')
     else if (first) toast(place ? 'Sem espaço para colocar aqui' : 'A base do mundo é indestrutível')

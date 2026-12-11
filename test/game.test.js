@@ -2,6 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   World,
+  palette,
+  solid,
   AIR,
   GLASS,
   GRASS,
@@ -18,6 +20,7 @@ import {
 import { Player } from '../src/player.js'
 import { Landscape, meshChunk } from '../src/mesh.js'
 import { Scene } from 'three'
+import { ROWS } from '../src/textures.js'
 
 test('o mundo é determinístico e mantém a base sob o rio', () => {
   assert.deepEqual(generate(-13, 108), generate(-13, 108))
@@ -110,4 +113,45 @@ test('ao viajar, as regiões distantes saem da memória e a construção volta',
   landscape.update(0, 0)
   assert.equal(world.get(0, 70, 0), BRICK)
   assert.ok(landscape.loaded.has('0,0'))
+})
+
+test('os 30 blocos da barra são sólidos, têm IDs únicos e mantêm a textura na malha', () => {
+  const ids = palette.map(([id]) => id)
+  assert.equal(ids.length, 30)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(ids.slice(0, 10), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+  const world = new World()
+  for (const [i, id] of ids.entries()) {
+    assert.ok(solid(id))
+    const x = (i % 6) * 2,
+      z = Math.floor(i / 6) * 2
+    world.set(x, 70, z, id)
+    world.set(x, 69, z, BRICK)
+    world.set(x, 69, z, AIR)
+    assert.equal(world.get(x, 70, z), id)
+  }
+  const tiles = new Set()
+  for (const geometry of meshChunk(world, 0, 0)) {
+    if (!geometry) continue
+    const { position, uv } = geometry.attributes
+    for (let i = 0; i < position.count; i++) {
+      if (position.getY(i) < 70) continue
+      tiles.add(Math.floor(uv.getX(i) * 8) + Math.floor(uv.getY(i) * ROWS) * 8)
+    }
+  }
+  for (const id of ids) assert.ok(tiles.has(id), 'Textura ausente para o bloco ' + id)
+})
+
+test('o alcance longo carrega regiões distantes e libera as malhas ao reduzir o raio', () => {
+  const world = new World()
+  const landscape = new Landscape(new Scene(), world, [], 12)
+  do landscape.update(0, 0, true)
+  while (landscape.pending.length)
+  assert.ok(landscape.loaded.has('0,-12'))
+  assert.equal(landscape.visibleRadius, 12)
+  landscape.radius = 4
+  landscape.update(0, 0)
+  assert.equal(landscape.visibleRadius, 4)
+  assert.ok(!landscape.loaded.has('0,-12'))
+  assert.ok(!world.chunks.has('0,-12'))
 })

@@ -43,7 +43,12 @@
       <div><kbd>F</kbd>Voar</div>
     </div>
     <div id="inventory">
-      <div id="item" aria-live="polite"></div>
+      <div id="pages">
+        <button id="previous" aria-label="Página anterior de blocos" title="Página anterior (Q)">‹<span> Q</span></button>
+        <div id="item" aria-live="polite"></div>
+        <span id="page-number"></span>
+        <button id="next" aria-label="Próxima página de blocos" title="Próxima página (E)"><span>E </span>›</button>
+      </div>
       <div id="bar" role="toolbar" aria-label="Blocos"></div>
     </div>
     <div id="touch">
@@ -70,6 +75,7 @@
           ><strong>F ou 2× Espaço</strong> <span>Acelerar</span><strong>Ctrl</strong>
           <span>Quebrar / colocar</span><strong>Botão esq. / dir.</strong> <span>Trocar bloco</span
           ><strong>Roda ou 1 a 0</strong> <span>Liberar cursor</span><strong>Esc</strong>
+          <span>Página de blocos</span><strong>Q / E</strong>
           <span>Ajuda / ajustes</span><strong>H / P</strong>
         </div>
       </section>
@@ -79,8 +85,9 @@
           >Alcance visual
           <select id="radius">
             <option value="4">Curto</option>
-            <option value="7">Médio</option>
-            <option value="10">Longo</option>
+            <option value="8">Médio</option>
+            <option value="12">Longo</option>
+            <option value="16">Muito longo</option>
           </select></label
         >
         <label>Coordenadas <input type="checkbox" id="coords" /></label>

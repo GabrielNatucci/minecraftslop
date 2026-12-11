@@ -4,7 +4,7 @@ import {
   HEIGHT,
   WATER,
   GLASS,
-  HERB,
+  isPlant,
   GRASS,
   LEAF,
   opaque,
@@ -13,7 +13,8 @@ import {
   chunkOf,
   key,
 } from './world.js'
-import { tile } from './textures.js'
+import { sunX, sunZ } from './shadow.js'
+import { tile, ROWS } from './textures.js'
 
 const stride = SIZE * 3 * HEIGHT
 const offset = (x, y, z) => x * HEIGHT + y + z * stride
@@ -54,23 +55,35 @@ class Geometry {
   }
   vertex(x, y, z, tile, s, t, light, shadow) {
     this.positions.push(x, y, z)
-    this.tex.push(((tile % 8) + 0.002 + s * 0.996) / 8, (Math.floor(tile / 8) + 0.998 - t * 0.996) / 3)
-    this.tint.push(light * (1 - shadow * 0.36), light * (1 - shadow * 0.27), light * (1 - shadow * 0.1))
+    // Normalized integer attributes keep the larger view radius affordable.
+    this.tex.push(
+      ((tile % 8) + 0.002 + s * 0.996) * (65535 / 8),
+      (Math.floor(tile / 8) + 0.998 - t * 0.996) * (65535 / ROWS),
+    )
+    const intensity = light * 224
+    this.tint.push(
+      intensity * (1 - shadow * 0.36),
+      intensity * (1 - shadow * 0.27),
+      intensity * (1 - shadow * 0.1),
+    )
   }
   finish() {
     if (!this.indices.length) return null
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.tex, 2))
-    g.setAttribute('tint', new THREE.Float32BufferAttribute(this.tint, 3))
+    g.setAttribute('uv', new THREE.Uint16BufferAttribute(this.tex, 2, true))
+    g.setAttribute('tint', new THREE.Uint8BufferAttribute(this.tint, 3, true))
     g.setIndex(this.indices)
     return g
   }
 }
 
+const shadowRange = 12
+const shadowWidth = Math.round(shadowRange * sunX)
+const shadowDepth = Math.round(shadowRange * -sunZ)
 function inShade(p, y) {
-  for (let i = 1; i <= 12 && y + i < HEIGHT; i++) {
-    if (opaque(halo[p + offset(Math.round(i * 0.72), i, -Math.round(i * 0.42))])) return 1
+  for (let i = 1; i <= shadowRange && y + i < HEIGHT; i++) {
+    if (opaque(halo[p + offset(Math.round(i * sunX), i, Math.round(i * sunZ))])) return 1
   }
   return 0
 }
@@ -115,7 +128,7 @@ export function meshChunk(world, cx, cz) {
         const p = base + y,
           id = halo[p]
         if (!id) continue
-        if (id >= HERB) {
+        if (isPlant(id)) {
           plant(plants, id, x, y, z, inShade(p, y))
           continue
         }
@@ -178,17 +191,30 @@ export class Landscape {
     this.remove(k)
     const group = new THREE.Group()
     meshChunk(this.world, cx, cz).forEach((geo, i) => {
-      if (geo) group.add(new THREE.Mesh(geo, this.materials[i]))
+      if (!geo) return
+      const mesh = new THREE.Mesh(geo, this.materials[i])
+      if (i === 2) group.userData.plants = mesh
+      group.add(mesh)
     })
+    this.setDetail(group, cx, cz)
     this.scene.add(group)
     this.loaded.set(k, group)
   }
+  setDetail(group, cx, cz) {
+    const plants = group.userData.plants
+    if (plants) plants.visible = Math.hypot(cx - this.cx, cz - this.cz) <= 6
+  }
   refresh(x, z) {
     // An edit affects adjoining faces and the shadow cast towards -X, +Z.
-    for (let i = chunkOf(x - 9); i <= chunkOf(x + 1); i++)
-      for (let j = chunkOf(z - 1); j <= chunkOf(z + 5); j++) {
+    for (let i = chunkOf(x - shadowWidth); i <= chunkOf(x + 1); i++)
+      for (let j = chunkOf(z - 1); j <= chunkOf(z + shadowDepth); j++) {
         if (this.loaded.has(key(i, j))) this.build(i, j)
       }
+  }
+  // Keep fog just inside the next unfinished ring during initial loading.
+  get visibleRadius() {
+    const next = this.pending.at(-1)
+    return next ? Math.sqrt(next[2]) : this.radius
   }
   update(x, z, initial = false) {
     const cx = chunkOf(x),
@@ -206,7 +232,9 @@ export class Landscape {
           if (distance > r * r) continue
           const k = key(cx + i, cz + j)
           targets.add(k)
-          if (!this.loaded.has(k)) this.pending.push([cx + i, cz + j, distance])
+          const group = this.loaded.get(k)
+          if (group) this.setDetail(group, cx + i, cz + j)
+          else this.pending.push([cx + i, cz + j, distance])
         }
       this.pending.sort((a, b) => b[2] - a[2])
       for (const k of this.loaded.keys()) if (!targets.has(k)) this.remove(k)
@@ -215,7 +243,7 @@ export class Landscape {
         if (Math.hypot(i - cx, j - cz) > r + 2) this.world.chunks.delete(k)
       }
     }
-    const deadline = performance.now() + (initial ? 60 : 4)
+    const deadline = performance.now() + (initial ? 85 : 6)
     while (this.pending.length && (performance.now() < deadline || this.pending.at(-1)[2] <= 4)) {
       const [i, j] = this.pending.pop()
       this.build(i, j)
