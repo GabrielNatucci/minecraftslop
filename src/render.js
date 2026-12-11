@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { hash, WATER, LANTERN, HERB, LAVENDER, SIZE } from './world.js'
-import { shadowShader } from './shadow.js'
+import { createAvatar } from './avatar.js'
+import { shadowShader, createShadow } from './shadow.js'
 import { tile, ROWS } from './textures.js'
 import { Landscape } from './mesh.js'
 
@@ -58,7 +59,7 @@ void main(){
     col.rgb *= rgb;
     // The blue tint of existing shade reduces the player's shadow under cover.
     float sunlight = 1. - smoothstep(.0,.2,rgb.b-rgb.r);
-    col.rgb *= 1. - vec3(.47,.39,.26) * playerShadow(delta) * sunlight;
+    col.rgb *= 1. - vec3(.47,.39,.26) * playerShadow(pos) * sunlight;
   }
   float fog = smoothstep(.22,1.,length(delta.xz)/distanceLimit);
   vec3 haze = mix(vec3(.57,.79,.96),vec3(.84,.94,1.),fog);
@@ -127,9 +128,8 @@ export function createView(canvas, world, sheet, radius) {
     time: { value: 0 },
     distanceLimit: { value: 0 },
     underwater: { value: false },
-    orientation: { value: new THREE.Vector2() },
-    stride: { value: 0 },
-    swing: { value: 0 },
+    playerPosition: { value: new THREE.Vector3() },
+    silhouette: { value: null },
   }
   const common = { vertexShader, fragmentShader, uniforms }
   const landscape = new Landscape(
@@ -168,6 +168,32 @@ export function createView(canvas, world, sheet, radius) {
     ),
   )
   handScene.add(hand)
+  const avatar = createAvatar(hand)
+  const shadow = createShadow(avatar.mesh)
+  uniforms.silhouette.value = shadow.texture
+  const sun = new THREE.DirectionalLight(0xffedd6, 2.1)
+  sun.position.set(4.2, 10, -7.2)
+  scene.add(avatar.group, new THREE.HemisphereLight(0xfffaff, 0xdbcaca, 1.94), sun)
+  const offset = new THREE.Vector3(),
+    focus = new THREE.Vector3()
+  let pullback = 1
+  function follow(player, dt) {
+    const { x, y, z, yaw, pitch } = player
+    camera.position.set(x, y + 1.65, z)
+    camera.rotation.set(pitch, yaw, 0)
+    if (!player.thirdPerson) return false
+    // A fixed convergence distance keeps the view steady when blocks change.
+    focus.set(0, 0, -6.5).applyQuaternion(camera.quaternion).add(camera.position)
+    offset
+      .set(THREE.MathUtils.clamp(camera.aspect * 1.05, 0.92, 1.48), 0.24, 4.35)
+      .applyQuaternion(camera.quaternion)
+    const clearance = player.cameraClearance(offset.x, offset.y, offset.z)
+    pullback = Math.min(clearance, THREE.MathUtils.damp(pullback, clearance, 10, dt))
+    if (pullback < 0.3) return false
+    camera.position.addScaledVector(offset, pullback)
+    camera.lookAt(focus)
+    return true
+  }
   function select(id) {
     for (let i = 0; i < uv.count; i++) {
       const t = tile(id, cube.attributes.normal.getY(i))
@@ -192,28 +218,38 @@ export function createView(canvas, world, sheet, radius) {
   window.addEventListener('resize', resize)
   let swing = 0,
     walk = 0
-  function draw(player, target, dt, time) {
-    const { x, y, z, yaw, pitch } = player
-    camera.position.set(x, y + 1.65, z)
-    camera.rotation.set(pitch, yaw, 0)
+  function target(player, dt = 0) {
+    const third = follow(player, dt)
+    avatar.group.visible = third
+    if (!third) return player.target()
+    return player.target(8, {
+      origin: camera.position.toArray(),
+      direction: camera.getWorldDirection(focus).toArray(),
+    })
+  }
+  function draw(player, dt, time) {
+    const { x, y, z } = player
+    const block = target(player, dt)
     landscape.update(x, z)
-    const wet = world.get(Math.floor(x), Math.floor(y + 1.65), Math.floor(z)) === WATER
+    const eye = camera.position
+    const wet = world.get(Math.floor(eye.x), Math.floor(eye.y), Math.floor(eye.z)) === WATER
     uniforms.underwater.value = wet
     swing = Math.max(0, swing - dt * 5)
     const hit = Math.sin(swing * Math.PI)
     walk += dt * player.speed * 1.8
-    uniforms.orientation.value.set(Math.cos(yaw), Math.sin(yaw))
-    uniforms.stride.value = player.grounded && player.speed > 0 ? Math.sin(walk) * 0.125 : 0
-    uniforms.swing.value = hit
+    avatar.animate(player, dt, hit)
+    uniforms.playerPosition.value.copy(avatar.group.position)
+    shadow.render(renderer)
     uniforms.distanceLimit.value = (landscape.visibleRadius - 1) * SIZE
     uniforms.time.value = time
     cloud.position.set(x - 19 + Math.sin(time * 0.016) * 12, y + 1.65, z)
     cloud.visible = sky.visible = !wet
-    outline.visible = !!target
-    if (target) outline.position.set(target.x + 0.5, target.y + 0.5, target.z + 0.5)
+    outline.visible = !!block
+    if (block) outline.position.set(block.x + 0.5, block.y + 0.5, block.z + 0.5)
     renderer.setClearColor(0x0b6e96)
     renderer.clear()
     renderer.render(scene, camera)
+    if (avatar.group.visible) return
     renderer.clearDepth()
     const size = Math.min(0.49, 0.33 * camera.aspect)
     hand.visible = handCamera.aspect > 0.8
@@ -228,6 +264,7 @@ export function createView(canvas, world, sheet, radius) {
   }
   return {
     landscape,
+    target,
     draw,
     select,
     hit() {

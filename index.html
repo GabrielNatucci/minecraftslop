@@ -12,6 +12,19 @@
     <div id="brand"><img src="/cubora.svg" alt="" />Cubora</div>
     <div id="position"><span>X</span><b>1</b><span>Y</span><b>14</b><span>Z</span><b>1</b></div>
     <nav>
+      <button id="backpack" aria-label="Inventário" title="Inventário (I)">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M4 20V10a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 4V2h6v2M8 21v-7h8v7M8 9h8M14 9v2"
+          />
+        </svg>
+      </button>
+      <button id="camera" aria-label="Terceira pessoa" aria-pressed="false" title="Alternar câmera (V)">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6h4l2-3h6l2 3h4v14H3z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+      </button>
       <button id="sound" aria-label="Som" title="Som (M)">
         <svg viewBox="0 0 24 24">
           <path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z" />
@@ -40,14 +53,21 @@
     <div id="hints">
       <div><i></i>Quebrar</div>
       <div><i></i>Colocar</div>
-      <div><kbd>F</kbd>Voar</div>
+      <div><kbd id="sprint-key">Shift</kbd><span id="sprint-name">Correr</span></div>
+      <div><kbd>F</kbd><span id="flight-name">Voar</span></div>
+      <div><kbd>V</kbd>Câmera</div>
+      <div><kbd>I</kbd>Inventário</div>
     </div>
     <div id="inventory">
       <div id="pages">
-        <button id="previous" aria-label="Página anterior de blocos" title="Página anterior (Q)">‹<span> Q</span></button>
+        <button id="previous" aria-label="Página anterior de blocos" title="Página anterior (Q)">
+          ‹<span> Q</span>
+        </button>
         <div id="item" aria-live="polite"></div>
         <span id="page-number"></span>
-        <button id="next" aria-label="Próxima página de blocos" title="Próxima página (E)"><span>E </span>›</button>
+        <button id="next" aria-label="Próxima página de blocos" title="Próxima página (E)">
+          <span>E </span>›
+        </button>
       </div>
       <div id="bar" role="toolbar" aria-label="Blocos"></div>
     </div>
@@ -67,16 +87,33 @@
         <h1></h1>
         <button id="close" aria-label="Fechar">×</button>
       </header>
+      <section id="catalog" hidden>
+        <div id="search-row">
+          <input type="search" placeholder="Buscar bloco" aria-label="Buscar bloco" autocomplete="off" />
+          <span id="matches"></span>
+        </div>
+        <div id="materials" aria-label="Todos os blocos"></div>
+        <p id="empty" hidden>Nenhum bloco encontrado.</p>
+        <div id="choice">
+          <span>Escolha um bloco para a tecla <kbd id="slot-number">1</kbd></span>
+          <strong id="material-name"></strong>
+        </div>
+        <div id="destination" aria-label="Posição na barra"></div>
+      </section>
       <section id="guide">
-        <p>Clique no mundo para capturar o mouse. Mova o mouse sem segurar botões para olhar ao redor. Esc libera o cursor.</p>
+        <p>
+          Clique no mundo para capturar o mouse. Mova o mouse sem segurar botões para olhar ao redor. Esc
+          libera o cursor.
+        </p>
         <div class="keys">
           <span>Mover</span><strong>W A S D</strong> <span>Pular / subir</span><strong>Espaço</strong>
           <span>Descer no voo</span><strong>Shift</strong> <span>Alternar voo</span
-          ><strong>F ou 2× Espaço</strong> <span>Acelerar</span><strong>Ctrl</strong>
-          <span>Quebrar / colocar</span><strong>Botão esq. / dir.</strong> <span>Trocar bloco</span
-          ><strong>Roda ou 1 a 0</strong> <span>Liberar cursor</span><strong>Esc</strong>
-          <span>Página de blocos</span><strong>Q / E</strong>
-          <span>Ajuda / ajustes</span><strong>H / P</strong>
+          ><strong>F ou 2× Espaço</strong> <span>Correr</span><strong>Shift ou R</strong>
+          <span>Acelerar no voo</span><strong>R</strong> <span>Quebrar / colocar</span
+          ><strong>Botão esq. / dir.</strong> <span>Trocar bloco</span><strong>Roda ou 1 a 0</strong>
+          <span>Liberar cursor</span><strong>Esc</strong> <span>Página de blocos</span
+          ><strong>Q / E</strong> <span>Câmera</span><strong>V</strong> <span>Inventário</span
+          ><strong>I</strong> <span>Ajuda / ajustes</span><strong>H / P</strong>
         </div>
       </section>
       <section id="options">

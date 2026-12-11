@@ -24,14 +24,35 @@ import {
   YELLOW,
   TURQUOISE,
   BLUE,
+  BOOKS,
+  CRATE,
+  BAMBOO,
+  STRAW,
+  PARQUET,
+  PAVERS,
+  SANDSTONE,
+  SLATE,
+  TERRACOTTA,
+  MOSAIC,
+  SILVER,
+  EMERALD,
+  RUBY,
+  SAPPHIRE,
+  QUARTZ,
+  PINK,
+  ORANGE,
+  VIOLET,
+  GREEN,
+  BLACK,
 } from './world.js'
 
 const N = 16,
-  GRASS_SIDE = 38,
-  RINGS = 39
+  GRASS_SIDE = 58,
+  RINGS = 59
 export const ROWS = Math.ceil((RINGS + 1) / 8)
 export function tile(id, ny) {
   if (id === GRASS) return ny === 1 ? GRASS : ny === -1 ? 2 : GRASS_SIDE
+  if (id === BOOKS && ny) return WALNUT
   if (id === LOG && ny) return RINGS
   return id
 }
@@ -69,6 +90,25 @@ const colors = {
   [YELLOW]: ['f6bf34', 'ffda4d', 'eca326'],
   [TURQUOISE]: ['18bbae', '2bcebf', '0e9d9f'],
   [BLUE]: ['3758b9', '496ed4', '2c48a3'],
+  [BOOKS]: ['bc5342', '5b9e82', 'd4893c', '7065a4', '3d7a9a', '9c4054'],
+  [CRATE]: ['9e5c2f', 'b06c36', 'aa6d3c'],
+  [BAMBOO]: ['a5b947', '92ae44', 'b1bf57', 'bacc62'],
+  [STRAW]: ['e6aa36', 'f9cb4e', 'f6d064', 'db9433'],
+  [PAVERS]: ['85929b', 'acb2af', '787c87', '9299a2'],
+  [SANDSTONE]: ['edcb90', 'f8dca0', 'deb779', 'f3d699'],
+  [SLATE]: ['485576', '62718f', '596986'],
+  [TERRACOTTA]: ['ba5738', 'c85f3e', 'c96449', 'cf7252'],
+  [MOSAIC]: ['237e9c', '2ca8ab', '254985', '43c6bb'],
+  [SILVER]: ['bdcbd3', 'f0faff', '8398aa', '647787'],
+  [EMERALD]: ['27af71', '2ccf7d', '42e59a', '139b67', '88f5bd'],
+  [RUBY]: ['ef3654', 'd6204f', 'b2113f', 'ff4863', 'ff8884'],
+  [SAPPHIRE]: ['1569d1', '235ee8', '39a5f7', '214ab6', '6ee2ff'],
+  [QUARTZ]: ['ffe8dc', 'f9d1c6', 'ffe4e0', 'fffcf8', 'dbb9bd'],
+  [PINK]: ['fc80bb', 'ff98c0', 'df5d96'],
+  [ORANGE]: ['f0792e', 'ff922f', 'd45024'],
+  [VIOLET]: ['aa72ed', 'c48af8', '965fd9'],
+  [GREEN]: ['65ae35', '7ec243', '4f9726'],
+  [BLACK]: ['272a34', '363845', '191c27'],
 }
 
 export function atlas() {
@@ -116,7 +156,33 @@ export function atlas() {
       for (let x = 0; x < N; x++) {
         const u = rand(x, y)
         let c
-        if (t === GRASS_SIDE) {
+        if (t === BOOKS) {
+          const spine = x + (y >> 3)
+          c = sample(t, spine >> 1, y >> 3)
+          if (y % 8 === 2 && spine % 2 === 0) c = 'f6c477'
+          if (y % 8 === 7 || x === 0 || x === 15) c = '58312b'
+          else if (y % 8 === 0) c = 'b87646'
+        } else if (t === CRATE) {
+          const edge = Math.min(x, y, 15 - x, 15 - y)
+          c = edge === 0 || x % 4 === 0 ? '67432a' : sample(t, x >> 1, y >> 2)
+          if (edge === 1 || Math.abs(x - y) < 2 || Math.abs(x + y - 15) < 2) c = 'd99b57'
+          if ((x === 1 || x === 14) && (y === 1 || y === 14)) c = '525560'
+        } else if (t === BAMBOO) {
+          c = x % 4 === 0 ? '566e31' : (y + 3 * (x >> 2)) % 8 === 0 ? 'dde580' : sample(t, x, y >> 2)
+        } else if (t === STRAW) {
+          c = y % 9 === 3 || y % 9 === 4 ? 'b54827' : sample(t, x, y >> 2)
+        } else if (t === PARQUET) {
+          const [a, b] = ((x >> 3) + (y >> 3)) % 2 ? [x, y] : [y, x]
+          c = a % 4 === 0 || b % 8 === 0 ? '8a4f30' : sample(5, a, b >> 2)
+        } else if (t === PAVERS || t === MOSAIC) {
+          const a = t === PAVERS ? x + ((y >> 2) % 2) * 2 : x
+          c =
+            a % 4 === 0 || y % 4 === 0 ? (t === MOSAIC ? 'e5dcbf' : '636673') : sample(t, a >> 2, y >> 2)
+        } else if (t === SANDSTONE || t === SLATE || t === TERRACOTTA) {
+          c = sample(t, x >> 2, y)
+          if (t === SLATE && ((x + (y >> 2) * 4) % 8 === 0 || y % 4 === 0)) c = '2a395c'
+          if (t === TERRACOTTA && (y === 2 || y === 13 || (y === 8 && x % 4 === 0))) c = 'fcab6e'
+        } else if (t === GRASS_SIDE) {
           const edge = 3 + Math.floor(rand(x >> 1, 55) * 3)
           c = y < edge ? sample(1, x, y) : y === edge ? '845635' : sample(2, x, y)
         } else if (t === LOG) {
@@ -136,7 +202,7 @@ export function atlas() {
           c = vein === 5 || (vein === 6 && u < 0.35) ? 'c6c9cf' : sample(t, x >> 1, y)
         } else if (t === BASALT) {
           c = x % 4 === 0 ? '303240' : sample(t, x, y >> 2)
-        } else if (t === COPPER || t === GOLD) {
+        } else if (t === COPPER || t === GOLD || t === SILVER) {
           const d = Math.min(x, y, 15 - x, 15 - y)
           const shine = (x + y) % 16
           c = colors[t][d === 0 ? 3 : d === 1 ? (x + y < 15 ? 1 : 2) : shine < 3 ? 1 : 0]
@@ -161,7 +227,7 @@ export function atlas() {
         } else if (t === OBSIDIAN) {
           c = sample(t, x >> 1, y >> 1)
           if (u < 0.04) c = '7947af'
-        } else if (t >= RED && t <= BLUE) {
+        } else if ((t >= RED && t <= BLUE) || (t >= PINK && t <= BLACK)) {
           c = u < 0.7 ? colors[t][0] : colors[t][1 + ((x + y) % 2)]
         } else if (t === 8) {
           const bx = (x + 4 * (y >> 2)) % 8
@@ -171,9 +237,9 @@ export function atlas() {
           if (x === 0 || y === 0 || x === 15 || y === 15) c = 'baedfa'
           else if ((x + y === 7 || x + y === 10 || x + y === 24) && x > 1 && y > 1) c = 'edffff'
           else c = '75d6f13a'
-        } else if (t === 10) {
+        } else if (t === 10 || (t >= EMERALD && t <= QUARTZ)) {
           c = sample(t, (x + y) >> 2, (y - x) >> 2)
-          if (u < 0.055) c = 'ebbfff'
+          if (u < 0.055) c = 'fff6ff'
         } else if (t === 1 || t === 3 || t === 7 || t === 14) {
           c = sample(t, u < 0.33 ? x : x >> 1, y)
           if (u < 0.42) c = colors[t][1]

@@ -1,45 +1,60 @@
-// Both the baked terrain lighting and the moving silhouette use the same
-// horizontal displacement per vertical block towards the light.
+import * as THREE from 'three'
+
 export const sunX = 0.42
 export const sunZ = -0.72
 
-// Test the ray from a visible surface towards the sun against six boxes in
-// the player's local coordinates. No projected planes or extra draw calls.
-export const shadowShader = `
-uniform vec2 orientation;
-uniform float stride;
-uniform float swing;
-const vec2 sunSlope = vec2(${sunX}, ${sunZ});
-
-float boxHit(vec3 p, vec3 inv, vec3 halfSize) {
-  vec3 center = -p * inv;
-  vec3 extent = abs(inv) * halfSize;
-  vec3 a = center - extent;
-  vec3 b = center + extent;
-  float entry = max(0., max(a.x, max(a.y, a.z)));
-  float exitTime = min(b.x, min(b.y, b.z));
-  return smoothstep(0., .024, exitTime - entry);
+// Project the animated mesh along the same light direction used on terrain.
+// The red channel stores the height of the highest occluder at each texel.
+const projection = `
+vec2 shadowCoord(vec3 p) {
+  return .5 + (p.xz - (p.y - .9) * vec2(${sunX}, ${sunZ})) / 3.8;
 }
+float shadowHeight(float y) { return (y + .6) / 3.2; }
+`
 
-float playerShadow(vec3 delta) {
-  vec3 feet = delta + vec3(0., 1.65, 0.);
-  vec2 projected = feet.xz - (feet.y - .9) * sunSlope;
-  if (feet.y > 1.82 || dot(projected, projected) > 2.3) return 0.;
-  mat2 turn = mat2(orientation, -orientation.y, orientation.x);
-  vec2 dir = turn * sunSlope;
-  vec2 safe = mix(vec2(-1.), vec2(1.), step(vec2(0.), dir)) * max(abs(dir), vec2(.0001));
-  vec3 inv = vec3(1./safe.x, 1., 1./safe.y);
-  vec3 p = feet;
-  p.xz = turn * feet.xz;
-  float hit = boxHit(p - vec3(0., 1.585, 0.), inv, vec3(.235,.225,.235));
-  hit = max(hit, boxHit(p - vec3(0.,1.04,0.), inv, vec3(.24,.32,.145)));
-  for (int i=0; i<2; i++) {
-    float side = i == 0 ? -1. : 1.;
-    float reach = i == 0 ? 0. : swing;
-    hit = max(hit, boxHit(p - vec3(.125*side,.36,stride*side), inv, vec3(.109,.36,.134)));
-    hit = max(hit, boxHit(p - vec3(.328*side,1.03+.14*reach,-stride*side-.29*reach),
-                           inv, vec3(.092,.31-.12*reach,.114+.12*reach)));
-  }
-  return hit;
+export const shadowShader = `
+uniform vec3 playerPosition;
+uniform sampler2D silhouette;
+${projection}
+float playerShadow(vec3 pos) {
+  vec3 p = pos - playerPosition;
+  vec2 uv = shadowCoord(p);
+  if (p.y > 2.5 || any(greaterThan(abs(uv-.5),vec2(.5)))) return 0.;
+  vec2 mask = texture2D(silhouette, uv).rg;
+  return mask.g * smoothstep(.0,.012,mask.r/max(mask.g,.001)-shadowHeight(p.y));
 }
 `
+
+export function createShadow(mesh) {
+  const target = new THREE.WebGLRenderTarget(512, 512)
+  const scene = new THREE.Scene()
+  const camera = new THREE.Camera()
+  const material = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    vertexShader: `
+      ${projection}
+      varying float height;
+      void main(){
+        vec3 p = (instanceMatrix * vec4(position,1.)).xyz;
+        height = shadowHeight(p.y);
+        gl_Position = vec4(shadowCoord(p)*2.-1., 1.-height*2., 1.);
+      }`,
+    fragmentShader: `
+      varying float height;
+      void main(){gl_FragColor=vec4(height,1.,0.,1.);}`,
+  })
+  const caster = new THREE.InstancedMesh(mesh.geometry, material, mesh.count)
+  caster.instanceMatrix = mesh.instanceMatrix
+  caster.frustumCulled = false
+  scene.add(caster)
+  return {
+    texture: target.texture,
+    render(renderer) {
+      renderer.setRenderTarget(target)
+      renderer.setClearColor(0)
+      renderer.clear()
+      renderer.render(scene, camera)
+      renderer.setRenderTarget(null)
+    },
+  }
+}

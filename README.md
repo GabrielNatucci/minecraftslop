@@ -1,8 +1,8 @@
 # <img src="public/cubora.svg" width="36" alt=""> Cubora
 
-**Um mundo de blocos para construir em primeira pessoa, direto no navegador.** Você começa num mirante sobre o rio, com 30 materiais ilimitados e a liberdade de voar até onde quiser.
+**Um mundo de blocos para construir em primeira ou terceira pessoa, direto no navegador.** Você começa num mirante sobre o rio, com 50 materiais ilimitados e a liberdade de voar até onde quiser.
 
-![Vista inicial do Cubora com o rio, as árvores e a barra de blocos](docs/cubora.png)
+![O personagem do Cubora observa o vale em terceira pessoa](docs/cubora.png)
 
 ## Comece a jogar
 
@@ -28,8 +28,11 @@ Se a prévia incorporada bloquear a captura do mouse, abra o jogo em uma aba pr�
 | Mover e olhar | `W A S D` e mouse |
 | Pular, nadar para cima ou subir voando | `Espaço` |
 | Ativar ou desativar voo | `F` ou dois toques em `Espaço` |
-| Descer voando | `Shift esquerdo` |
-| Acelerar | Segure `Ctrl esquerdo` |
+| Correr no chão | Segure `Shift` ou `R` enquanto se move |
+| Descer voando | `Shift` |
+| Acelerar no voo | Segure `R` |
+| Alternar primeira e terceira pessoa | `V` ou o botão de câmera |
+| Abrir o inventário | `I` ou o botão de mochila |
 | Quebrar e colocar | Clique esquerdo e direito, respectivamente. Segure para repetir |
 | Trocar de bloco | Roda do mouse ou teclas `1` a `0` na página atual |
 | Página anterior ou seguinte | `Q` ou `E` |
@@ -37,26 +40,34 @@ Se a prévia incorporada bloquear a captura do mouse, abra o jogo em uma aba pr�
 | Abrir ajuda ou configurações | `H` ou `P` |
 | Ligar ou desligar o som | `M` |
 
-**No celular**, mova o direcional com o polegar esquerdo e arraste pelo cenário para olhar. Use as setas ao lado do nome do bloco para trocar de página e toque no material na barra inferior. Os botões à direita controlam a construção, o salto e o voo.
+Para correr para a frente, use **Shift + W**. Alguns navegadores reservam `Ctrl + W` para fechar a aba. Com o mouse capturado e `Ctrl` pressionado, o jogo solicita uma confirmação antes de sair, mas o navegador pode ignorar o pedido.
+
+**No celular**, toque na mochila para escolher materiais e na câmera para mudar de perspectiva. Para explorar, mova o direcional com o polegar esquerdo e arraste pelo cenário para olhar. Use as setas ao lado do nome do bloco para trocar de página e toque no material na barra inferior. Os botões à direita controlam a construção, o salto e o voo.
 
 Se perder o caminho, abra a engrenagem e escolha **Voltar ao início do mundo**. Suas construções continuam onde estavam. Se o jogo ficar lento, reduza o **Alcance visual** no mesmo menu.
 
-## 30 blocos em três páginas
+## Inventário e barra de blocos
 
-Use `Q` e `E` para mudar de página mantendo a posição selecionada. A roda do mouse percorre os 30 blocos em sequência.
+Pressione `I` e escolha uma posição na barra inferior com o mouse ou as teclas `1` a `0`. Clique em um dos 50 blocos para equipá-lo e voltar ao jogo. Você também pode buscar pelo nome e pressionar `Enter` para usar o primeiro resultado.
 
-| Tecla | 1 · Básicos | 2 · Construção | 3 · Natureza e cores |
-| --- | --- | --- | --- |
-| `1` | Grama | Pedra talhada | Neve |
-| `2` | Terra | Granito | Cerejeira |
-| `3` | Pedra | Mármore | Pinheiro |
-| `4` | Tronco | Basalto | Musgo |
-| `5` | Tábuas | Nogueira | Gelo |
-| `6` | Folhas | Bétula | Obsidiana |
-| `7` | Areia | Cobre | Lã vermelha |
-| `8` | Tijolos | Telhas | Lã amarela |
-| `9` | Vidro | Ouro | Lã turquesa |
-| `0` | Ametista | Lanterna | Lã azul |
+O material que estava naquela posição troca de lugar com o escolhido. A organização fica salva no navegador. Use `Q` e `E` para mudar de página mantendo a posição selecionada. A roda do mouse percorre os 50 blocos em sequência.
+
+![Inventário de blocos com busca e barra de atalhos](docs/inventario.png)
+
+### Organização inicial
+
+| Tecla | 1 · Básicos | 2 · Construção | 3 · Natureza e cores | 4 · Decoração | 5 · Minerais e cores |
+| --- | --- | --- | --- | --- | --- |
+| `1` | Grama | Pedra talhada | Neve | Estante | Prata |
+| `2` | Terra | Granito | Cerejeira | Caixote | Esmeralda |
+| `3` | Pedra | Mármore | Pinheiro | Bambu | Rubi |
+| `4` | Tronco | Basalto | Musgo | Feno | Safira |
+| `5` | Tábuas | Nogueira | Gelo | Tacos | Quartzo |
+| `6` | Folhas | Bétula | Obsidiana | Calçamento | Lã rosa |
+| `7` | Areia | Cobre | Lã vermelha | Arenito | Lã laranja |
+| `8` | Tijolos | Telhas | Lã amarela | Ardósia | Lã lilás |
+| `9` | Vidro | Ouro | Lã turquesa | Terracota | Lã verde |
+| `0` | Ametista | Lanterna | Lã azul | Mosaico | Lã preta |
 
 A lanterna mantém o próprio brilho na sombra. Ela não ilumina os blocos vizinhos.
 
@@ -64,7 +75,7 @@ A lanterna mantém o próprio brilho na sombra. Ela não ilumina os blocos vizin
 
 - **Exploração contínua.** O terreno nasce em regiões de 16 × 16 blocos, chamadas *chunks*. O jogo carrega as regiões próximas e descarta as distantes. As mesmas coordenadas sempre geram a mesma paisagem de rios, praias, bosques e montanhas.
 - **Alcance visual.** Em `P`, escolha entre 4, 8, 12 ou 16 regiões de raio. A opção Longo, com 12 regiões, é o padrão. Muito longo carrega até 16 regiões de raio e exige mais memória. A neblina suaviza a borda do terreno.
-- **Sombra do jogador.** Fique de costas para o sol e olhe para baixo. A sombra acompanha os passos, a direção do corpo e o voo sobre o terreno.
+- **Câmera e sombra.** A câmera em terceira pessoa se aproxima se houver uma parede atrás do personagem. Em espaços apertados, volta temporariamente à primeira pessoa. O personagem e a sombra compartilham os movimentos de caminhada, corrida, salto, voo e construção.
 - **Construção no criativo.** Todos os blocos da barra são ilimitados. A mira alcança oito blocos. O mundo tem 96 camadas de altura, de 0 a 95, com uma base indestrutível. A água é estática.
 - **Salvamento local.** O jogo grava as alterações por região no `localStorage`. Ao reabrir a página, você volta ao mirante e as construções permanecem. Use o mesmo navegador, perfil, endereço e porta. Limpar os dados do site apaga o mundo salvo. Se o armazenamento estiver bloqueado ou cheio, novas alterações podem durar apenas até fechar a página.
 
@@ -77,6 +88,8 @@ O jogo usa JavaScript, Three.js e Vite. As texturas são desenhadas em Canvas, o
 | [world.js](src/world.js) | Terreno, vegetação, materiais e alterações salvas |
 | [mesh.js](src/mesh.js) | Faces visíveis dos blocos, sombras e carregamento das regiões |
 | [render.js](src/render.js) | Câmera, céu, água e bloco na mão |
+| [avatar.js](src/avatar.js) | Modelo articulado e animações do jogador |
+| [inventory.js](src/inventory.js) | Busca de materiais e organização da barra |
 | [shadow.js](src/shadow.js) | Projeção da sombra animada do jogador |
 | [textures.js](src/textures.js) | Texturas e ícones da barra |
 | [player.js](src/player.js) | Movimento, colisões, mira e construção |

@@ -1,5 +1,6 @@
 import './style.css'
-import { World, palette } from './world.js'
+import { World } from './world.js'
+import { createInventory, pageSize, restoreOrder, equip } from './inventory.js'
 import { atlas, drawIcon } from './textures.js'
 import { Player } from './player.js'
 import { createView } from './render.js'
@@ -51,7 +52,7 @@ function beep(hz, duration = 0.065, type = 'sine') {
   osc.start()
   osc.stop(now + duration)
 }
-const pageSize = 10
+const palette = restoreOrder(options.order)
 let page = -1
 const slots = Array.from({ length: pageSize }, (_, i) => {
   const button = document.createElement('button')
@@ -114,7 +115,14 @@ let action = null,
   repeat = 0,
   lastJump = -Infinity,
   drag = null
+// Some browsers close the tab without dispatching the W key to the page.
+// Only ask for confirmation during an active Ctrl combination in play.
+function confirmCtrlExit(event) {
+  event.preventDefault()
+  event.returnValue = true
+}
 function cancel() {
+  window.removeEventListener('beforeunload', confirmCtrlExit)
   keys.clear()
   lastJump = -Infinity
   stick.x = stick.y = 0
@@ -163,21 +171,34 @@ async function lock() {
   }
 }
 $('#start').onclick = lock
-function openMenu(help) {
+const prepareCatalog = createInventory(sheet, palette, (index, id) => {
+  equip(palette, index, id)
+  options.order = palette.map(([block]) => block)
+  applyOptions()
+  page = -1
+  select(index)
+  dialog.close()
+  lock()
+})
+function openMenu(section) {
   cancel()
   if (locked()) document.exitPointerLock()
-  $('h1').textContent = help ? 'Controles' : 'Configurações'
-  $('#guide').hidden = !help
-  $('#options').hidden = help
+  const catalog = section === 'catalog'
+  $('h1').textContent = { guide: 'Controles', options: 'Configurações', catalog: 'Inventário' }[section]
+  for (const panel of dialog.querySelectorAll('section')) panel.hidden = panel.id !== section
+  dialog.classList.toggle('catalog-open', catalog)
+  $('#play').hidden = catalog
+  if (catalog) prepareCatalog(selected)
   dialog.showModal()
   syncCapture()
 }
 if (touch) {
   $('#guide').innerHTML =
-    '<p>Use o direcional para andar e arraste a tela para olhar. Toque nas setas ao lado do nome para trocar de página e na barra para selecionar um bloco.</p><p>Aponte a mira e use Quebrar ou Colocar. Toque em ↑ para pular. Ative Voar e use as setas para mudar de altura.</p>'
+    '<p>Toque na mochila para escolher blocos e na câmera para mudar de perspectiva. Use o direcional para andar e arraste a tela para olhar. Toque nas setas ao lado do nome para trocar de página e na barra para selecionar um bloco.</p><p>Aponte a mira e use Quebrar ou Colocar. Toque em ↑ para pular. Ative Voar e use as setas para mudar de altura.</p>'
 }
-$('#help').onclick = () => openMenu(true)
-$('#settings').onclick = () => openMenu(false)
+$('#backpack').onclick = () => openMenu('catalog')
+$('#help').onclick = () => openMenu('guide')
+$('#settings').onclick = () => openMenu('options')
 $('#close').onclick = () => dialog.close()
 $('#play').onclick = () => {
   dialog.close()
@@ -191,7 +212,9 @@ $('#home').onclick = () => {
 }
 function updateFlight() {
   $('#fly').textContent = player.flying ? 'Pousar' : 'Voar'
-  $('#hints div:last-child').lastChild.textContent = $('#fly').textContent
+  $('#flight-name').textContent = $('#fly').textContent
+  $('#sprint-key').textContent = player.flying ? 'R' : 'Shift'
+  $('#sprint-name').textContent = player.flying ? 'Acelerar' : 'Correr'
 }
 function flight() {
   player.toggleFlight()
@@ -199,21 +222,54 @@ function flight() {
   toast(player.flying ? 'Voo ativado' : 'Voo desativado')
 }
 $('#fly').onclick = flight
+function toggleCamera() {
+  player.thirdPerson = !player.thirdPerson
+  $('#camera').setAttribute('aria-pressed', player.thirdPerson)
+  toast(player.thirdPerson ? 'Terceira pessoa' : 'Primeira pessoa')
+}
+$('#camera').onclick = toggleCamera
 window.addEventListener('keydown', (e) => {
+  if (
+    dialog.open &&
+    !$('#catalog').hidden &&
+    e.code === 'KeyI' &&
+    e.target.tagName !== 'INPUT' &&
+    !e.repeat
+  ) {
+    dialog.close()
+    lock()
+    return
+  }
   if (dialog.open || e.metaKey || e.altKey) return
+  // Cancel browser shortcuts on the combination itself (also on key repeat).
+  if (e.ctrlKey && e.code !== 'ControlLeft' && e.code !== 'ControlRight') {
+    if (!locked() || !/^Key[WASDFQEVIRBM]$|^Digit[0-9]$|^Space$/.test(e.code)) return
+    e.preventDefault()
+  }
   if (e.code === 'Escape' && locked()) {
     document.exitPointerLock()
     return
   }
-  if (e.code === 'Space' || e.code === 'ControlLeft') e.preventDefault()
+  if (e.code === 'Space' || e.key === 'Control' || (e.code === 'F5' && locked())) e.preventDefault()
   if (e.repeat) return
+  if (e.code === 'KeyV' || (e.code === 'F5' && locked())) {
+    e.preventDefault()
+    toggleCamera()
+  }
   if (e.code === 'KeyM') $('#sound').click()
-  if (e.code === 'KeyH' || e.code === 'KeyP') openMenu(e.code === 'KeyH')
+  if (e.code === 'KeyH' || e.code === 'KeyP') openMenu(e.code === 'KeyH' ? 'guide' : 'options')
+  if (e.code === 'KeyI') openMenu('catalog')
   if (/^Digit\d$/.test(e.code)) select(page * pageSize + (Number(e.code.at(-1)) || 10) - 1)
   if (e.code === 'KeyQ') select(selected - pageSize)
   if (e.code === 'KeyE') select(selected + pageSize)
   if (dialog.open || (!usingTouch && !locked())) return
   keys.add(e.code)
+  if (locked() && e.key === 'Control') {
+    window.addEventListener('beforeunload', confirmCtrlExit)
+    toast(
+      player.flying ? 'Use R para acelerar no voo' : 'Use Shift para correr sem atalhos do navegador',
+    )
+  }
   if (e.code === 'KeyF') flight()
   if (e.code === 'Space') {
     if (performance.now() - lastJump < 290) {
@@ -222,16 +278,20 @@ window.addEventListener('keydown', (e) => {
     } else lastJump = performance.now()
   }
 })
-window.addEventListener('keyup', (e) => keys.delete(e.code))
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.code)
+  if (!e.ctrlKey) window.removeEventListener('beforeunload', confirmCtrlExit)
+})
 window.addEventListener('blur', cancel)
 window.addEventListener('wheel', (e) => {
   if (!dialog.open && e.deltaY) select(selected + Math.sign(e.deltaY))
 })
 function edit(place, first = false) {
   $('#toast').textContent = ''
-  const changed = player.edit(place, palette[selected][0])
+  const target = view.target(player)
+  const changed = player.edit(place, palette[selected][0], target)
   if (!changed) {
-    if (first && !player.target()) toast('Aproxime-se. A mira alcança 8 blocos.')
+    if (first && !target) toast('Aproxime-se. A mira alcança 8 blocos.')
     else if (first) toast(place ? 'Sem espaço para colocar aqui' : 'A base do mundo é indestrutível')
     return
   }
@@ -325,7 +385,7 @@ function frame(now) {
     const value = String(Math.floor(player['xyz'[i]] + 0.0001))
     if (el.textContent !== value) el.textContent = value
   })
-  view.draw(player, player.target(), dt, now / 1000)
+  view.draw(player, dialog.open || (!usingTouch && !locked()) ? 0 : dt, now / 1000)
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
