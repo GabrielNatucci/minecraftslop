@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#74bffa" />
+    <title>Cubora • Mundo criativo</title>
+    <link rel="icon" href="/cubora.svg" />
+  </head>
+  <body>
+    <canvas id="game" aria-label="Mundo em blocos. Clique para jogar. H abre os controles."></canvas>
+    <div id="brand"><img src="/cubora.svg" alt="" />Cubora</div>
+    <div id="position"><span>X</span><b>1</b><span>Y</span><b>14</b><span>Z</span><b>1</b></div>
+    <nav>
+      <button id="sound" aria-label="Som" title="Som (M)">
+        <svg viewBox="0 0 24 24">
+          <path fill="currentColor" stroke="none" d="M2 8h4l6-5v18l-6-5H2z" />
+          <path class="on" d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+          <path class="off" d="m16 9 6 6m-6 0 6-6" />
+        </svg>
+      </button>
+      <button id="help" aria-label="Controles" title="Controles (H)">?</button>
+      <button id="settings" aria-label="Configurações" title="Configurações (P)">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="m10 2-.5 2.6-2 .9L5 4.2 2.6 8l2 1.8v4.4l-2 1.8L5 19.8l2.5-1.3 2 .9L10 22h4l.5-2.6 2-.9 2.5 1.3 2.4-3.8-2-1.8V9.8l2-1.8L19 4.2l-2.5 1.3-2-.9L14 2z"
+          />
+          <circle cx="12" cy="12" r="3.5" />
+        </svg>
+      </button>
+    </nav>
+    <div id="cross"></div>
+    <div id="capture" hidden>
+      <button id="start">Clique para jogar</button>
+      <div id="lock-error" role="status" hidden>
+        O navegador bloqueou a captura do mouse.
+        <a target="_blank" rel="noopener" hidden>Abrir em nova aba</a>
+      </div>
+    </div>
+    <div id="hints">
+      <div><i></i>Quebrar</div>
+      <div><i></i>Colocar</div>
+      <div><kbd>F</kbd>Voar</div>
+    </div>
+    <div id="inventory">
+      <div id="item" aria-live="polite"></div>
+      <div id="bar" role="toolbar" aria-label="Blocos"></div>
+    </div>
+    <div id="touch">
+      <div id="stick"><div></div></div>
+      <div class="actions">
+        <button id="fly">Voar</button>
+        <button data-key="Space">↑</button>
+        <button data-key="ShiftLeft">↓</button>
+        <button data-action="break">Quebrar</button>
+        <button data-action="place">Colocar</button>
+      </div>
+    </div>
+    <div id="toast" role="status"></div>
+    <dialog>
+      <header>
+        <h1></h1>
+        <button id="close" aria-label="Fechar">×</button>
+      </header>
+      <section id="guide">
+        <p>Clique no mundo para capturar o mouse. Mova o mouse sem segurar botões para olhar ao redor. Esc libera o cursor.</p>
+        <div class="keys">
+          <span>Mover</span><strong>W A S D</strong> <span>Pular / subir</span><strong>Espaço</strong>
+          <span>Descer no voo</span><strong>Shift</strong> <span>Alternar voo</span
+          ><strong>F ou 2× Espaço</strong> <span>Acelerar</span><strong>Ctrl</strong>
+          <span>Quebrar / colocar</span><strong>Botão esq. / dir.</strong> <span>Trocar bloco</span
+          ><strong>Roda ou 1 a 0</strong> <span>Liberar cursor</span><strong>Esc</strong>
+          <span>Ajuda / ajustes</span><strong>H / P</strong>
+        </div>
+      </section>
+      <section id="options">
+        <label>Sensibilidade <input id="sensitivity" type="range" min="20" max="200" step="10" /></label>
+        <label
+          >Alcance visual
+          <select id="radius">
+            <option value="4">Curto</option>
+            <option value="7">Médio</option>
+            <option value="10">Longo</option>
+          </select></label
+        >
+        <label>Coordenadas <input type="checkbox" id="coords" /></label>
+        <label>Dicas na tela <input type="checkbox" id="tips" /></label>
+        <button id="home">Voltar ao início do mundo</button>
+        <p>As construções ficam salvas neste navegador.</p>
+      </section>
+      <button id="play">Jogar</button>
+    </dialog>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
